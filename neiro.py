@@ -8,7 +8,7 @@ PROXY_URL = os.getenv("PROXY_URL")
 API_KEY = os.getenv("API_GEMINI")
 client = genai.Client(api_key=API_KEY,
                       http_options={'base_url': PROXY_URL})
-def solve_task(task, img=False):
+def solve_task(tasks, img=False):
     if not img:
         interaction = client.interactions.create(
             model="gemini-3.8-flash",

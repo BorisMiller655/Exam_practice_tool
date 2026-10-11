@@ -16,7 +16,6 @@
 #
 # # See PyCharm help at https://www.jetbrains.com/help/pycharm/
 from fastapi import FastAPI
-шт
 
 app = FastAPI()
 
