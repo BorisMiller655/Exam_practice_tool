@@ -101,7 +101,7 @@ def get_answer_variants(div):
 
 
 def get_theme(soup, id):
-    div = soup.find_all(f"div", id=id)[1]
+    div = soup.find_all(f"div", id=f'i{id[1:]}')[1]
     div_info = div.find('div', class_="task-info-content")
     theme = div_info.find('td.param-row.div')
     return theme
