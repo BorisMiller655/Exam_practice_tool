@@ -16,6 +16,9 @@
 #
 # # See PyCharm help at https://www.jetbrains.com/help/pycharm/
 from fastapi import FastAPI
+from data import db_session
+
+db_session.global_init("db/blogs.db") # Инициализация бд
 
 app = FastAPI()
 

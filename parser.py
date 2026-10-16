@@ -1,6 +1,7 @@
 import requests
 from bs4 import BeautifulSoup
 import asyncio
+import js2xml
 
 # id предметов
 proj_oge = {
@@ -30,35 +31,10 @@ async def request(exam, proj):
             for div in tasks_div: # Перебираем их
                 id = str(div.get('id'))
                 if id not in tasks.keys():  # Если задание ещё не было записано ранее
-                    question_p = None # Засовываем туда все классы заданий
-                    final_url = None # url для фото
-                    if div.find("p", class_="MsoNormalCxSpMiddle") is not None:
-                        question_p = div.find('p', class_='MsoNormalCxSpMiddle')
-                        if len(div.find_all('script')) == 1:  #если длина равна 1 значит там задание с таблицой
-                            #print(div)
-                            pass
-                        else:
-                            photo_script = div.find_all('script')[1]
-                            final_url = photo_script.string[15:-3]
-                    elif div.find('p', class_='MsoNormal') is not None:
-                        question_p = div.find('p', class_='MsoNormal')
-                    elif div.find('p', class_='Basis') is not None:
-                        question_p = div.find('p', class_='Basis')
-
-                    if question_p is not None and question_p != "": # Если успешно получили p задания
-                        task_text = question_p.get_text(strip=True, separator=" ")
-                        variants = get_answer_variants(div)
-                        print(variants, id)
-                        if exam == "oge": # Определяем предмет
-                            key = next(key for key, value in proj_oge.items() if value == proj)
-                        else:
-                            key = next(key for key, value in proj_ege.items() if value == proj)
-                        if final_url is not None: # если ссылка на фото была добавлена
-                            tasks[id] = {f"{key}-{exam}": task_text, "photo": final_url}
-                        else:
-                            tasks[id] = {f"{key}-{exam}": task_text} # Сохраняем в словарь
-                    else:
-                        break
+                    answers = get_answer_variants(div)
+                    #theme = get_theme(soup, id) list index out of range
+                    conditions = get_conditions(div)
+                    return
                 else:
                     its_all = True # Заканчиваем запись заданий
                     break
@@ -68,13 +44,14 @@ async def request(exam, proj):
 
     while not its_all:
         url = f"https://{exam}.fipi.ru/bank/questions.php?proj={proj}&pagesize=100&page={i}"
-        try:
-            await asyncio.sleep(10)
-            res = requests.get(url, verify=False, headers=headers)
-            parse(res.text)
-            print(len(tasks.keys()))
-        except Exception as e:
-            return f"Something went wrong.\n{e}"
+        # try:
+        await asyncio.sleep(10)
+        res = requests.get(url, verify=False, headers=headers)
+        parse(res.text)
+        print(len(tasks.keys()))
+        # except Exception as e:
+        #     print(e)
+        #     return f"Something went wrong.\n{e}"
         i += 1
     return tasks
 
@@ -106,6 +83,31 @@ def get_theme(soup, id):
     theme = div_info.find('td.param-row.div')
     return theme
 
+
+def get_conditions(div):
+    condition = div.find("td", class_="cell_0")
+    info_elements = list(condition.contents)
+    scripts = condition.find_all('script')
+    print(condition.findAll('script'))
+    url = None
+
+    # Получаем ссылки картинок
+    for script in scripts:
+       script_code = script.string # Конвертация кода в строку
+       call_signature = "ShowPictureQ(" # Сигнатура для поиска в строке
+       start_idx = script_code.find(call_signature) + len(call_signature) # Начальный индекс вызова функции
+       end_idx = script_code.find(")", start_idx) # Конечный индекс
+       args_string = script_code[start_idx:end_idx] # Делаем срез
+       args_list = args_string.split(",")
+       url = args_list[0].strip().strip("'\"") # Достаём первый аргумент функции(адрес картинки)
+
+
+    for info in info_elements:
+        if info.text != "":
+            print(info.text)
+        else:
+            pass
+            #print(info)
 
 
 asyncio.run(start_parse())
