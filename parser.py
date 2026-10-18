@@ -1,7 +1,6 @@
 import requests
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, NavigableString
 import asyncio
-import js2xml
 
 # id предметов
 proj_oge = {
@@ -32,9 +31,9 @@ async def request(exam, proj):
                 id = str(div.get('id'))
                 if id not in tasks.keys():  # Если задание ещё не было записано ранее
                     answers = get_answer_variants(div)
-                    #theme = get_theme(soup, id) list index out of range
+                    theme = get_theme(soup, id)
                     conditions = get_conditions(div)
-                    return
+                    tasks[id[1:]] = {"condition": conditions, "theme": theme, "answers": answers}
                 else:
                     its_all = True # Заканчиваем запись заданий
                     break
@@ -70,44 +69,59 @@ async def start_parse():
 def get_answer_variants(div):
     table = div.select_one("table.submit-outblock")  # Получаем таблицу с вариантами
     string = table.select_one('tr td.varinats-block') # Сужаемся до строки с вариантами
-    variants = string.find_all('p', class_='MsoNormal') # Получаем варианты
-    if variants is None or len(variants) == 0:
-        return "input"       # Если не нашли варианты значит это задание их не имеет
-    return variants
+    result = parse_html_string(string)
+    # if variants is None or len(variants) == 0:
+    #     return "input"       # Если не нашли варианты значит это задание их не имеет
+    return result
 
 
 
 def get_theme(soup, id):
-    div = soup.find_all(f"div", id=f'i{id[1:]}')[1]
+    div = soup.find(f"div", id=f'i{id[1:]}')
     div_info = div.find('div', class_="task-info-content")
-    theme = div_info.find('td.param-row.div')
+    theme = div_info.select_one('tr td.param-row div').text
     return theme
 
 
 def get_conditions(div):
     condition = div.find("td", class_="cell_0")
-    info_elements = list(condition.contents)
-    scripts = condition.find_all('script')
-    print(condition.findAll('script'))
-    url = None
+    i = 0
+    result = parse_html_string(condition)
+    return result
+
+
+def parse_html_string(condition):
+    i = 0
+    scripts = condition.find_all('script') # Находим скрипты
+    result = ""
+    urls = []
+
 
     # Получаем ссылки картинок
     for script in scripts:
-       script_code = script.string # Конвертация кода в строку
-       call_signature = "ShowPictureQ(" # Сигнатура для поиска в строке
-       start_idx = script_code.find(call_signature) + len(call_signature) # Начальный индекс вызова функции
-       end_idx = script_code.find(")", start_idx) # Конечный индекс
-       args_string = script_code[start_idx:end_idx] # Делаем срез
-       args_list = args_string.split(",")
-       url = args_list[0].strip().strip("'\"") # Достаём первый аргумент функции(адрес картинки)
+        script_code = script.string  # Конвертация кода в строку
+        call_signature = "ShowPictureQ("  # Сигнатура для поиска в строке
+        start_idx = script_code.find(call_signature) + len(call_signature)  # Начальный индекс вызова функции
+        end_idx = script_code.find(")", start_idx)  # Конечный индекс
+        args_string = script_code[start_idx:end_idx]  # Делаем срез
+        args_list = args_string.split(",")
+        urls.append(args_list[0].strip().strip("'\""))  # Достаём первый аргумент функции(адрес картинки)
 
 
-    for info in info_elements:
-        if info.text != "":
-            print(info.text)
-        else:
-            pass
-            #print(info)
+    for child in condition.descendants:
+        # 1. Если это кусочек текста
+        if isinstance(child, NavigableString):
+            # Проверяем, что этот текст — не внутренности тега <script>
+            if child.parent.name != 'script':
+                text = str(child)
+                if text:
+                    result += text
+
+        # 2. Если это тег скрипта, вытаскиваем картинку
+        elif child.name == 'script':
+            result += urls[i]
+            i += 1
+    return result
 
 
 asyncio.run(start_parse())
