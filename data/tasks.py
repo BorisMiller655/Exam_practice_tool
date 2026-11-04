@@ -4,11 +4,9 @@ from .db_session import SqlAlchemyBase
 
 
 class Task(SqlAlchemyBase):
-    __tablename__ = 'users'
+    __tablename__ = 'tasks'
 
     id = sqlalchemy.Column(sqlalchemy.Integer,
                            primary_key=True, autoincrement=True)
-    qid = sqlalchemy.Column(sqlalchemy.String, nullable=True)
-    question = sqlalchemy.Column(sqlalchemy.String, nullable=True)
-    solve = sqlalchemy.Column(sqlalchemy.String, nullable=True)
-    answer = sqlalchemy.Column(sqlalchemy.String, nullable=True)
+    qid = sqlalchemy.Column(sqlalchemy.String)
+    task = sqlalchemy.Column(sqlalchemy.JSON)
