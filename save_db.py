@@ -6,6 +6,10 @@ def save_db(task, id):
     new_task = Task()
     new_task.task = task
     new_task.qid = id
+    new_task.frameHtml = task.get('frame_html', None)
+    new_task.theme = task['theme']
+    new_task.sub = task['sub']
+    new_task.exam = task['exam']
     db_sess.add(new_task)
     db_sess.commit()
     return True

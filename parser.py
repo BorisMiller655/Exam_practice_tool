@@ -57,7 +57,7 @@ async def request(exam, proj, sub):
                     theme = get_theme(soup, id)
                     conditions, urls = get_conditions(div)
                     tasks[id[1:]] = {"condition": conditions, "theme": theme,
-                                     "answers": {'answers': answers, 'img': urls2}, 'img': urls, 'exam': exam, 'sub': proj}
+                                     "answers": {'answers': answers, 'img': urls2}, 'img': urls, 'exam': exam, 'sub': sub}
                     if frame_html is not None:
                         tasks[id[1:]] = {"condition": conditions, "theme": theme, "answers": {'answers': answers,
                                         'img': urls2}, 'frame_html': frame_html, 'exam': exam, 'sub': sub}

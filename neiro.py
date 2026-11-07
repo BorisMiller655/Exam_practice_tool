@@ -35,7 +35,7 @@ def solve_task(tasks):
         sub = tasks[i]['sub']
         exam = tasks[i]['exam']
         imgs = tasks[i]['img']
-        if db_sess.query(Task).filter_by(qid=i).first() or i == "B7EAFA":
+        if db_sess.query(Task).filter_by(qid=i).first() or i == "B7EAFA" or i == '5E5E79':
             continue
         prompt_text = f'''Ты — валидатор и решатель заданий экзамена {exam} по предмету {sub}.
 Изучи исходные данные и приложенные картинки. Ответ дай в формате JSON
