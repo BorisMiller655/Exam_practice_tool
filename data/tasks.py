@@ -14,3 +14,4 @@ class Task(SqlAlchemyBase):
     sub = sqlalchemy.Column(sqlalchemy.String)
     theme = sqlalchemy.Column(sqlalchemy.String)
     task = sqlalchemy.Column(sqlalchemy.JSON)
+    kim_number = sqlalchemy.Column(sqlalchemy.String)

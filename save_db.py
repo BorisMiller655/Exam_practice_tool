@@ -10,6 +10,7 @@ def save_db(task, id):
     new_task.theme = task['theme']
     new_task.sub = task['sub']
     new_task.exam = task['exam']
+    new_task.kim_number = task['kim_number']
     db_sess.add(new_task)
     db_sess.commit()
     return True

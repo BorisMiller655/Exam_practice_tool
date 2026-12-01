@@ -29,6 +29,7 @@ async def request(exam, proj, sub):
     def parse(html):
         nonlocal its_all
         frame_html = None
+        frame_text = None
         soup = BeautifulSoup(html, "html.parser")
         tasks_div = soup.select("div.qblock")
         if tasks_div: # Если задания не кончились
@@ -43,8 +44,10 @@ async def request(exam, proj, sub):
                     response.encoding = 'windows-1251'
                     html_content = response.text
                     soup2 = BeautifulSoup(html_content, 'html.parser')
+                    text, urls = parse_html_string(soup2, 'ShowPicture(')
+                    frame_text =[text, urls]
                     new_script = soup2.new_tag('script', language='javascript')
-                    new_script.string = f"""function ShowPicture(s) {{document.write('<IMG SRC="{full_path}" ALIGN=absmiddle border=0>'}}"""
+                    new_script.string = f"""function ShowPicture(s) {{document.write('<IMG SRC="{full_path}" ALIGN=absmiddle border=0>)'}}"""
                     if soup2.body:
                         soup2.body.append(new_script)
                     else:
@@ -58,9 +61,10 @@ async def request(exam, proj, sub):
                     conditions, urls = get_conditions(div)
                     tasks[id[1:]] = {"condition": conditions, "theme": theme,
                                      "answers": {'answers': answers, 'img': urls2}, 'img': urls, 'exam': exam, 'sub': sub}
-                    if frame_html is not None:
+                    if frame_html is not None and frame_text is not None:
+
                         tasks[id[1:]] = {"condition": conditions, "theme": theme, "answers": {'answers': answers,
-                                        'img': urls2}, 'frame_html': frame_html, 'exam': exam, 'sub': sub}
+                                        'img': urls2}, 'frame_html': frame_html, 'frame_text': frame_text, 'exam': exam, 'sub': sub, 'img': urls}
                         frame_html = None
 
                 else:
@@ -99,7 +103,7 @@ def get_answer_variants(div):
     try:
         table = div.select_one("table.submit-outblock")# Получаем таблицу с вариантами
         string = table.select_one('tr td.varinats-block') # Сужаемся до строки с вариантами
-        result, urls = parse_html_string(string)
+        result, urls = parse_html_string(string, "ShowPictureQ(")
         return result, urls
     except Exception as e:
         print(e)
@@ -117,11 +121,12 @@ def get_theme(soup, id):
 
 def get_conditions(div):
     condition = div.find("td", class_="cell_0")
-    result, urls = parse_html_string(condition)
+    result, urls = parse_html_string(condition, "ShowPictureQ(")
+    urls.append(parse_html_string(condition, "ShowPictureQ2WH("))
     return result, urls
 
 
-def parse_html_string(condition):
+def parse_html_string(condition, picture):
     i = 0
     scripts = condition.find_all('script') # Находим скрипты
     result = ""
@@ -131,7 +136,7 @@ def parse_html_string(condition):
     # Получаем ссылки картинок
     for script in scripts:
         script_code = script.string  # Конвертация кода в строку
-        call_signature = "ShowPictureQ("  # Сигнатура для поиска в строке
+        call_signature = picture  # Сигнатура для поиска в строке
         start_idx = script_code.find(call_signature) + len(call_signature)  # Начальный индекс вызова функции
         end_idx = script_code.find(")", start_idx)  # Конечный индекс
         args_string = script_code[start_idx:end_idx]  # Делаем срез
