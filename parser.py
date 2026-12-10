@@ -2,11 +2,14 @@ import requests
 from bs4 import BeautifulSoup, NavigableString, Tag
 import asyncio
 from neiro import solve_task
+import re
+
+SHOWPICTURE_RE = re.compile(r'ShowPicture[A-Za-z0-9_]*\(\s*[\'"]?([^\'",)]+)')
 
 # id предметов
 proj_oge = {
     #"МАТ": "DE0E276E497AB3784C3FC4CC20248DC0", # 3884 YES
-    "ФИЗ": "B24AFED7DE6AB5BC461219556CCA4F9B", # 1506 YES
+    #"ФИЗ": "B24AFED7DE6AB5BC461219556CCA4F9B", # 1506 YES
     "ИНФ": "74676951F093A0754D74F2D6E7955F06" # 1585 YES
 }
 proj_ege = {
@@ -44,10 +47,10 @@ async def request(exam, proj, sub):
                     response.encoding = 'windows-1251'
                     html_content = response.text
                     soup2 = BeautifulSoup(html_content, 'html.parser')
-                    text, urls = parse_html_string(soup2, 'ShowPicture(')
+                    text, urls = parse_html_string(soup2)
                     frame_text =[text, urls]
                     new_script = soup2.new_tag('script', language='javascript')
-                    new_script.string = f"""function ShowPicture(s) {{document.write('<IMG SRC="{full_path}" ALIGN=absmiddle border=0>)'}}"""
+                    new_script.string = f"""function ShowPicture(s) {{document.write(`<IMG SRC="{full_path}/${{s}}" ALIGN=absmiddle border=0>`)}}"""
                     if soup2.body:
                         soup2.body.append(new_script)
                     else:
@@ -103,7 +106,7 @@ def get_answer_variants(div):
     try:
         table = div.select_one("table.submit-outblock")# Получаем таблицу с вариантами
         string = table.select_one('tr td.varinats-block') # Сужаемся до строки с вариантами
-        result, urls = parse_html_string(string, "ShowPictureQ(")
+        result, urls = parse_html_string(string)
         return result, urls
     except Exception as e:
         print(e)
@@ -121,55 +124,47 @@ def get_theme(soup, id):
 
 def get_conditions(div):
     condition = div.find("td", class_="cell_0")
-    result, urls = parse_html_string(condition, "ShowPictureQ(")
-    urls.append(parse_html_string(condition, "ShowPictureQ2WH("))
+    result, urls = parse_html_string(condition)
     return result, urls
 
 
-def parse_html_string(condition, picture):
-    i = 0
-    scripts = condition.find_all('script') # Находим скрипты
+def parse_html_string(condition):
     result = ""
     urls = []
 
-
-    # Получаем ссылки картинок
+    scripts = condition.find_all('script')
+    per_script_urls = []
     for script in scripts:
-        script_code = script.string  # Конвертация кода в строку
-        call_signature = picture  # Сигнатура для поиска в строке
-        start_idx = script_code.find(call_signature) + len(call_signature)  # Начальный индекс вызова функции
-        end_idx = script_code.find(")", start_idx)  # Конечный индекс
-        args_string = script_code[start_idx:end_idx]  # Делаем срез
-        args_list = args_string.split(",")
-        urls.append(args_list[0].strip().strip("'\""))  # Достаём первый аргумент функции(адрес картинки)
+        code = script.string or ""
+        found = [m.group(1).strip().strip("'\"") for m in SHOWPICTURE_RE.finditer(code)]
+        per_script_urls.append(found)
+        urls.extend(found)
 
     current_math_parent = None
+    script_idx = 0
 
     for child in condition.descendants:
         if current_math_parent:
-            # Проверяем, вышли ли мы из него. Если child — это все еще потомок MathML, пропускаем
             if child in current_math_parent.descendants:
                 continue
             else:
                 current_math_parent = None
 
-        # 1. Если это кусочек текста
         if isinstance(child, NavigableString):
-            # Проверяем, что этот текст — не внутренности тега <script>
             if child.parent.name != 'script':
                 text = str(child)
                 if text:
                     result += text
 
-        # 2. Если это тег скрипта, вытаскиваем картинку
         elif child.name == 'script':
-            result += urls[i]
-            i += 1
-        # 3. Если это мат. символ
+            # вставляем URL туда, где стоял скрипт (как было в оригинале)
+            if script_idx < len(per_script_urls):
+                for u in per_script_urls[script_idx]:
+                    result += u
+            script_idx += 1
+
         elif child.name.startswith('m:') or child.name == 'math':
-            # Запоминаем его, чтобы пропустить его содержимое на следующих итерациях
             current_math_parent = child
-            # Обрабатываем весь MathML целиком и добавляем в результат
             result += " " + parse_mathml(child) + " "
 
     return [result, urls]
